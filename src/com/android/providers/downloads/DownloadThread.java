@@ -232,10 +232,7 @@ public class DownloadThread extends Thread {
      */
     private boolean mMadeProgress = false;
 
-    /**
-     * Time of the last fsync + database update during data transfer.
-     * Used for time-based sync scheduling instead of byte-step based.
-     */
+    /** Time of the last fsync + database update during data transfer. */
     private long mLastSyncTime = 0;
 
     private boolean mIgnoreBlocked;

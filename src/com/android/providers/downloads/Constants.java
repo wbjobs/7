@@ -139,15 +139,12 @@ public class Constants {
     /** The buffer size used to stream the data */
     public static final int BUFFER_SIZE = 8192;
 
-    /** The minimum amount of progress that has to be done before the progress bar gets updated */
-    public static final int MIN_PROGRESS_STEP = 65536;
-
-    /** The minimum amount of time that has to elapse before the progress bar gets updated, in ms */
-    public static final long MIN_PROGRESS_TIME = 2000;
-
     /** Minimum time between fsync calls during data transfer, in milliseconds.
      *  Replaces the byte-step based sync with time-based sync to reduce I/O overhead
-     *  on slow storage devices (eMMC/UFS). */
+     *  on slow storage devices (eMMC/UFS).
+     *  Tradeoff: on an ungraceful crash (power loss, OOM kill), up to this much
+     *  time worth of downloaded data must be re-fetched on resume. The graceful
+     *  shutdown path (finally block) always syncs, so this only affects crashes. */
     public static final long SYNC_INTERVAL_MS = 30_000;
 
     /**
