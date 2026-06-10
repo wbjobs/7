@@ -145,6 +145,11 @@ public class Constants {
     /** The minimum amount of time that has to elapse before the progress bar gets updated, in ms */
     public static final long MIN_PROGRESS_TIME = 2000;
 
+    /** Minimum time between fsync calls during data transfer, in milliseconds.
+     *  Replaces the byte-step based sync with time-based sync to reduce I/O overhead
+     *  on slow storage devices (eMMC/UFS). */
+    public static final long SYNC_INTERVAL_MS = 30_000;
+
     /**
      * The number of times that the download manager will retry its network
      * operations when no progress is happening before it gives up.
