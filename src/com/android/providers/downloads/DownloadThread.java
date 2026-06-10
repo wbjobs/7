@@ -233,10 +233,10 @@ public class DownloadThread extends Thread {
     private boolean mMadeProgress = false;
 
     /**
-     * Details from the last time we pushed a database update.
+     * Time of the last fsync + database update during data transfer.
+     * Used for time-based sync scheduling instead of byte-step based.
      */
-    private long mLastUpdateBytes = 0;
-    private long mLastUpdateTime = 0;
+    private long mLastSyncTime = 0;
 
     private boolean mIgnoreBlocked;
     private Network mNetwork;
@@ -773,11 +773,21 @@ public class DownloadThread extends Thread {
 
     /**
      * Report download progress through the database if necessary.
+     * <p>
+     * Speed sampling runs every 500ms to keep the notification bar updated.
+     * The expensive fsync + database write runs on a longer time interval
+     * ({@link Constants#SYNC_INTERVAL_MS}) instead of a byte-step threshold,
+     * dramatically reducing I/O overhead on slow storage (eMMC/UFS).
+     * <p>
+     * fsync is always called before the database write to guarantee that
+     * CURRENT_BYTES in the database never exceeds the bytes actually persisted
+     * to disk — this invariant is critical for safe resume.
      */
     private void updateProgress(FileDescriptor outFd) throws IOException, StopRequestException {
         final long now = SystemClock.elapsedRealtime();
         final long currentBytes = mInfoDelta.mCurrentBytes;
 
+        // Speed sampling every 500ms — unchanged from original behavior
         final long sampleDelta = now - mSpeedSampleStart;
         if (sampleDelta > 500) {
             final long sampleSpeed = ((currentBytes - mSpeedSampleBytes) * 1000)
@@ -798,17 +808,15 @@ public class DownloadThread extends Thread {
             mSpeedSampleBytes = currentBytes;
         }
 
-        final long bytesDelta = currentBytes - mLastUpdateBytes;
-        final long timeDelta = now - mLastUpdateTime;
-        if (bytesDelta > Constants.MIN_PROGRESS_STEP && timeDelta > Constants.MIN_PROGRESS_TIME) {
+        // Time-based sync: fsync + database write at fixed time intervals
+        if (now - mLastSyncTime >= Constants.SYNC_INTERVAL_MS) {
             // fsync() to ensure that current progress has been flushed to disk,
             // so we can always resume based on latest database information.
             outFd.sync();
 
             mInfoDelta.writeToDatabaseOrThrow();
 
-            mLastUpdateBytes = currentBytes;
-            mLastUpdateTime = now;
+            mLastSyncTime = now;
         }
     }
 
