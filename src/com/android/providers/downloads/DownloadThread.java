@@ -57,6 +57,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.drm.DrmManagerClient;
+import android.database.Cursor;
 import android.drm.DrmOutputStream;
 import android.net.INetworkPolicyListener;
 import android.net.Network;
@@ -224,6 +225,30 @@ public class DownloadThread extends Thread {
                 }
             }
         }
+
+        /**
+         * Check if download has been paused, cancelled, or deleted.
+         * Uses a lightweight query instead of a full database update.
+         */
+        public void checkPausedOrCancelled() throws StopRequestException {
+            try (Cursor cursor = mContext.getContentResolver().query(
+                    mInfo.getAllDownloadsUri(),
+                    new String[] { Downloads.Impl._ID },
+                    SELECTION_VALID, null, null)) {
+                if (cursor == null || cursor.getCount() == 0) {
+                    if (mInfo.queryDownloadControl() == CONTROL_PAUSED) {
+                        throw new StopRequestException(
+                                STATUS_PAUSED_BY_APP, "Download paused!");
+                    } else if (mInfo.queryDownloadStatus() == STATUS_PAUSED_MANUAL) {
+                        throw new StopRequestException(
+                                STATUS_PAUSED_MANUAL, "Download paused manually!");
+                    } else {
+                        throw new StopRequestException(
+                                STATUS_CANCELED, "Download deleted or missing!");
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -237,6 +262,11 @@ public class DownloadThread extends Thread {
      */
     private long mLastUpdateBytes = 0;
     private long mLastUpdateTime = 0;
+
+    /**
+     * Details from the last time we synced data to disk and persisted to database.
+     */
+    private long mLastSyncTime = 0;
 
     private boolean mIgnoreBlocked;
     private Network mNetwork;
@@ -798,17 +828,26 @@ public class DownloadThread extends Thread {
             mSpeedSampleBytes = currentBytes;
         }
 
+        // Lightweight pause/cancel check at original frequency
         final long bytesDelta = currentBytes - mLastUpdateBytes;
         final long timeDelta = now - mLastUpdateTime;
         if (bytesDelta > Constants.MIN_PROGRESS_STEP && timeDelta > Constants.MIN_PROGRESS_TIME) {
+            mInfoDelta.checkPausedOrCancelled();
+
+            mLastUpdateBytes = currentBytes;
+            mLastUpdateTime = now;
+        }
+
+        // Heavy sync + database persist at reduced frequency
+        final long syncTimeDelta = now - mLastSyncTime;
+        if (syncTimeDelta > Constants.MIN_SYNC_TIME) {
             // fsync() to ensure that current progress has been flushed to disk,
             // so we can always resume based on latest database information.
             outFd.sync();
 
             mInfoDelta.writeToDatabaseOrThrow();
 
-            mLastUpdateBytes = currentBytes;
-            mLastUpdateTime = now;
+            mLastSyncTime = now;
         }
     }
 

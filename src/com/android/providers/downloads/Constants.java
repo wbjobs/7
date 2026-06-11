@@ -145,6 +145,9 @@ public class Constants {
     /** The minimum amount of time that has to elapse before the progress bar gets updated, in ms */
     public static final long MIN_PROGRESS_TIME = 2000;
 
+    /** The minimum time between fsync + database persistence during download, in ms */
+    public static final long MIN_SYNC_TIME = 30_000;
+
     /**
      * The number of times that the download manager will retry its network
      * operations when no progress is happening before it gives up.
