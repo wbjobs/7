@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(for d:*)",
+      "Bash(do echo:*)",
+      "Read(//e/claudeCoding/my-worktrees/7/qwen-bench-7-qwen-20260611-011609/**)",
+      "Bash(done)",
+      "Bash(find E:/claudeCoding/my-worktrees/7/qwen-bench-7-qwen-20260611-011609/ -name *.java -type f)"
+    ]
+  }
+}
